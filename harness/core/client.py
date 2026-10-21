@@ -157,7 +157,7 @@ class KaggleBrainClient:
         messages: List[Dict[str, Any]],
         tools: Optional[List[Dict[str, Any]]] = None,
         tool_choice: Optional[str] = None,
-        max_tokens: int = 2048,
+        max_tokens: int = 8192,
         temperature: float = 0.0,
         cancellation_token: Optional[CancellationToken] = None,
         model: Optional[str] = None,

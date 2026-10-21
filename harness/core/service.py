@@ -4,7 +4,7 @@ import threading
 from urllib.parse import urlsplit
 
 from harness.core.client import CancellationToken
-from harness.core.context import budget_context
+from harness.core.context import budget_context, compact_history
 from harness.core.inference import AllocationUnavailable, InferenceBroker
 from harness.core.engines import ComfyUIEngine
 from harness.core.native_driver import InferenceResponse, NativeAgentDriver, NativeState
@@ -147,7 +147,7 @@ class CoreService:
             event = self.store.event(db, task["session_id"], task["id"], kind, payload, revision=task["revision"])
         self._publish(event)
 
-    def submit(self, prompt, *, session_id=None, request_id=None, skill=None, allowed_tools=None, max_turns=15, selected_context=None,
+    def submit(self, prompt, *, session_id=None, request_id=None, skill=None, allowed_tools=None, max_turns=30, selected_context=None,
                profile_id=None, worker_id=None):
         profile = self.registry.profile(profile_id or self.profile.profile_id)
         if "text" not in profile.capabilities:
@@ -326,6 +326,27 @@ class CoreService:
                 selected = json.loads(task["selected_context"])
                 selected_messages = [{"role": "user", "content": "[SELECTED CONTEXT]\n" + encode(selected)}] if selected else []
                 budget = budget_context(profile, session["system_prefix"], schemas, history, selected_messages)
+                is_near_capacity = budget.input_total + budget.reserved_completion >= int(budget.capacity * 0.80)
+                if (not budget.fits or is_near_capacity) and any(m.get("role") == "tool" for m in history):
+                    # Multi-stage auto-compaction: 
+                    # 1. Compact older tool outputs preserving 2 recent
+                    # 2. Compact older tool outputs preserving 1 recent
+                    # 3. Aggressive compaction: compact older assistant messages and tool results to slash context down to ~15-20%
+                    for preserve, aggressive in ((2, False), (1, False), (1, True)):
+                        compacted = compact_history(history, max_preserved_results=preserve, aggressive=aggressive)
+                        new_budget = budget_context(profile, session["system_prefix"], schemas, compacted, selected_messages)
+                        if new_budget.fits or new_budget.input_total < budget.input_total:
+                            history = compacted
+                            budget = new_budget
+                            with self.store.transaction() as db:
+                                task = self.store.update_task(db, task_id, history=history)
+                                db.execute("UPDATE sessions SET history=? WHERE id=?", (encode(history), task["session_id"]))
+                                compacted_event = self.store.event(db, task["session_id"], task_id, "context.compacted",
+                                                                   {"input_total": budget.input_total, "capacity": budget.capacity})
+                                self.store.checkpoint(db, task_id)
+                            self._publish(compacted_event)
+                            if budget.fits and (budget.input_total + budget.reserved_completion < int(budget.capacity * 0.75)):
+                                break
                 self._event(task, "context.budget", budget.to_dict())
                 if not budget.fits:
                     state.phase = "failed"

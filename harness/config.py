@@ -77,6 +77,7 @@ class HarnessConfig(BaseModel):
     api_key: str = Field(default="", repr=False, description="Bearer token for Kaggle supervisor")
     model_alias: str = Field(default="qwen3.8-27b-huihui-abliterated-q4", description="Model alias registered in llama-server")
     max_context_tokens: int = Field(default=65536, gt=0, description="Maximum context window capacity")
+    reserved_completion: int = Field(default=8192, gt=0, description="Tokens reserved for model completion output")
     request_timeout_seconds: int = Field(default=900, gt=0, description="HTTP timeout for model requests")
     transport: str = Field(default="tailscale", description="Network transport mode: tailscale or cloudflare")
     workspace_root: str = Field(default=".", description="Authoritative local project directory")
@@ -147,7 +148,7 @@ class HarnessConfig(BaseModel):
             dotenv_layers.append(values)
         names = {"remote_url": "REMOTE_URL", "api_key": "API_KEY", "image_server_url": "IMAGE_SERVER", "image_api_key": "IMAGE_API_KEY",
                  "model_alias": "MODEL_ALIAS", "transport": "TRANSPORT", "workspace_root": "WORKSPACE",
-                 "request_timeout_seconds": "TIMEOUT", "max_context_tokens": "MAX_CONTEXT_TOKENS",
+                 "request_timeout_seconds": "TIMEOUT", "max_context_tokens": "MAX_CONTEXT_TOKENS", "reserved_completion": "RESERVED_COMPLETION",
                  "journal_dir": "JOURNAL_DIR", "poll_health_interval_seconds": "POLL_HEALTH_INTERVAL_SECONDS"}
         names.update(engine="ENGINE", selected_profile="PROFILE", selected_worker="WORKER")
         # Resolve each layer separately: even a legacy process variable beats .env.

@@ -42,6 +42,8 @@ class CoreClient:
                     phase("executing_tool", payload['tool'])
                 elif kind == "approval.requested":
                     phase("waiting_approval", f"Action {payload['action_id'][:8]} requires a decision")
+                elif kind == "context.compacted":
+                    phase("context_compacted", f"Auto-compacted history to {payload.get('input_total', 0)}/{payload.get('capacity', 0)} bytes")
                 elif kind == "task.started":
                     phase("started", f"Session {event['session_id']} / task {event['task_id']}")
                 elif kind.startswith("task.") and "status" in payload:

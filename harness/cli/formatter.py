@@ -192,6 +192,8 @@ class TaskPresentation:
             self.fmt.print_phase(phase, 'Waiting for approval')
         elif phase in {"waiting", "recovering"}:
             self.fmt.print_phase(phase, detail)
+        elif phase == "context_compacted":
+            self.fmt.print_phase(phase, detail)
         else:
             self.terminal_detail = detail
 

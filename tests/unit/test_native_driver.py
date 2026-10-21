@@ -85,6 +85,25 @@ class NativeQualificationTests(unittest.TestCase):
         profile.context_capacity = 30
         self.assertFalse(budget_context(profile, "system", [], history).fits)
 
+    def test_compact_history_preserves_recent_and_summarizes_old_tools(self):
+        from harness.core.context import compact_history
+        long_content = "x" * 500
+        history = [
+            {"role": "user", "content": "read file"},
+            {"role": "tool", "tool_call_id": "call_1", "name": "read_file", "content": long_content},
+            {"role": "assistant", "content": "done"},
+            {"role": "tool", "tool_call_id": "call_2", "name": "read_file", "content": long_content},
+            {"role": "assistant", "content": "done again"},
+            {"role": "tool", "tool_call_id": "call_3", "name": "read_file", "content": "short"},
+        ]
+        compacted = compact_history(history, max_preserved_results=2)
+        # Oldest tool result should be compacted to a notice
+        self.assertIn("compacted to maintain context", compacted[1]["content"])
+        self.assertLess(len(compacted[1]["content"]), len(long_content))
+        # Recent tool results are preserved intact
+        self.assertEqual(compacted[3]["content"], long_content)
+        self.assertEqual(compacted[5]["content"], "short")
+
     def test_proposals_cannot_bypass_existing_broker_permissions(self):
         import tempfile
         from pathlib import Path

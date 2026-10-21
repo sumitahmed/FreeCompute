@@ -57,7 +57,7 @@ def configured_engines(config, workspace):
         capabilities = frozenset({"text", "code_tools"}) if config.engine == "llama.cpp" else frozenset({"text"})
         profile = ModelProfile(fingerprint({"model": config.model_alias, "engine": config.engine, "context": config.max_context_tokens}),
                                "supervisor-text", config.model_alias, config.engine, capabilities, config.max_context_tokens,
-                               min(2048, max(1, config.max_context_tokens // 4)))
+                               min(config.reserved_completion, max(1, config.max_context_tokens // 4)))
         profiles[profile.profile_id] = profile
         adapter = (LlamaCppEngine(LlamaCppProvider(config.remote_url, config.api_key, config.model_alias, config.request_timeout_seconds).client)
                    if config.engine == "llama.cpp" else OpenAICompatibleEngine(OpenAICompatibleProvider(config.remote_url, config.api_key, config.model_alias, config.request_timeout_seconds)))
